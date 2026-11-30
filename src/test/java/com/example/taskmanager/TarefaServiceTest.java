@@ -12,6 +12,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import java.time.LocalDate;
 import java.util.Collections;
@@ -37,12 +41,7 @@ public class TarefaServiceTest {
     void deveCriarTarefaComStatusPendente() {
 
         // Arrange
-        Tarefa tarefa = new Tarefa(
-                "Estudar Testes",
-                "Aprender JUnit e Mockito",
-                null,
-                null
-        );
+        Tarefa tarefa = new Tarefa("Estudar Testes", "Aprender JUnit e Mockito", null, null);
 
         when(tarefaRepository.save(tarefa)).thenReturn(tarefa);
 
@@ -62,60 +61,106 @@ public class TarefaServiceTest {
         Categoria categoria = new Categoria("Jogos");
 
 
-        Tarefa tarefa = new Tarefa(
-                "Estudar Testes",
-                "Aprender JUnit e Mockito",
-                null,
-                null);
+        Tarefa tarefa = new Tarefa("Estudar Testes", "Aprender JUnit e Mockito", null, null);
 
-        when(categoriaRepository.findById(1L))
-                .thenReturn(Optional.of(categoria));
+        when(categoriaRepository.findById(1L)).thenReturn(Optional.of(categoria));
 
         when(tarefaRepository.save(tarefa)).thenReturn(tarefa);
 
         Tarefa resultado = tarefaService.salvarTarefa(tarefa, 1L);
 
-        assertSame(categoria,resultado.getCategoria());
+        assertSame(categoria, resultado.getCategoria());
 
         verify(categoriaRepository).findById(1L);
         verify(tarefaRepository).save(tarefa);
     }
 
-        @Test
-        public void deveLancarExcessaoQuandoCategoriaNaoExistir(){
+    @Test
+    public void deveLancarExcessaoQuandoCategoriaNaoExistir() {
 
-            Tarefa tarefa = new Tarefa(
-                    "Estudar Testes",
-                    "Aprender JUnit e Mockito",
-                    null,
-                    null
-            );
+        Tarefa tarefa = new Tarefa("Estudar Testes", "Aprender JUnit e Mockito", null, null);
 
 
-            when(categoriaRepository.findById(999L)).thenReturn(Optional.empty());
+        when(categoriaRepository.findById(999L)).thenReturn(Optional.empty());
 
-            assertThrows(EntityNotFoundException.class,
-                    () -> tarefaService.salvarTarefa(tarefa, 999L));
+        assertThrows(EntityNotFoundException.class, () -> tarefaService.salvarTarefa(tarefa, 999L));
 
-            verify(categoriaRepository).findById(999L);
-            verify(tarefaRepository, never()).save(tarefa);
-        }
+        verify(categoriaRepository).findById(999L);
+        verify(tarefaRepository, never()).save(tarefa);
+    }
 
-        @Test
-        public void deveRetornarListaVaziaQuandoNaoExistiremTarefasComStatus(){
+    @Test
+    void deveRetornarListaVaziaQuandoNaoExistiremTarefasComStatus() {
 
-            Tarefa tarefa = new Tarefa(
-                    "Estudar Testes",
-                    "Aprender JUnit e Mockito",
-                    StatusTarefa.PENDENTE,
-                    null
-            );
+        when(tarefaRepository.findByStatus(StatusTarefa.CONCLUIDA)).thenReturn(Collections.emptyList());
 
-            tarefaRepository.save(tarefa);
+        List<Tarefa> resultado = tarefaService.buscarPorStatus(StatusTarefa.CONCLUIDA);
 
-            List<Tarefa> resultado = tarefaRepository.findByStatus(StatusTarefa.CONCLUIDA);
+        assertTrue(resultado.isEmpty());
 
-            assertTrue(resultado.isEmpty());
+        verify(tarefaRepository).findByStatus(StatusTarefa.CONCLUIDA);
+    }
 
-        }
+    @Test
+    void deveRetornarTarefaQuandoIdExistir() {
+
+        Tarefa tarefa = new Tarefa("Estudar Testes", "Aprender JUnit e Mockito", null, null);
+
+        when(tarefaRepository.findById(1L)).thenReturn(Optional.of(tarefa));
+
+        Optional<Tarefa> resultado = tarefaService.buscarPorId(1L);
+
+        assertTrue(resultado.isPresent());
+        assertEquals(tarefa, resultado.get());
+        verify(tarefaRepository).findById(1L);
+    }
+
+    @Test
+    void deveRetornarVazioQuandoIdNaoExistir() {
+
+        when(tarefaRepository.findById(999L)).thenReturn(Optional.empty());
+
+        Optional<Tarefa> resultado = tarefaService.buscarPorId(999L);
+
+        assertTrue(resultado.isEmpty());
+        verify(tarefaRepository).findById(999L);
+    }
+
+    @Test
+    void deveRetornarTarefasComStatusInformado() {
+
+        Tarefa tarefa = new Tarefa("Estudar Testes", "Aprender JUnit e Mockito", StatusTarefa.PENDENTE, null);
+        when(tarefaRepository.findByStatus(StatusTarefa.PENDENTE)).thenReturn(List.of(tarefa));
+
+        List<Tarefa> resultado = tarefaService.buscarPorStatus(StatusTarefa.PENDENTE);
+
+        assertEquals(1, resultado.size());
+        assertEquals(tarefa, resultado.get(0));
+        verify(tarefaRepository).findByStatus(StatusTarefa.PENDENTE);
+    }
+
+    @Test
+    void deveListarTarefasComPaginacao() {
+
+        Pageable pageable = PageRequest.of(0, 10);
+
+        Tarefa tarefa = new Tarefa(
+                "Estudar Testes",
+                "Aprender JUnit e Mockito",
+                StatusTarefa.PENDENTE,
+                null
+        );
+
+        Page<Tarefa> pagina = new PageImpl<>(List.of(tarefa), pageable, 1);
+
+        when(tarefaRepository.findAll(pageable)).thenReturn(pagina);
+
+        Page<Tarefa> resultado = tarefaService.listarTarefas(pageable);
+
+        assertEquals(1, resultado.getTotalElements());
+        assertEquals(tarefa, resultado.getContent().get(0));
+
+        verify(tarefaRepository).findAll(pageable);
+    }
+
 }
