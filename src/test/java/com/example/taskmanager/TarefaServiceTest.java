@@ -163,4 +163,31 @@ public class TarefaServiceTest {
         verify(tarefaRepository).findAll(pageable);
     }
 
+    @Test
+    void deveDeletarTarefaQuandoIdExistir(){
+
+        Tarefa tarefa = new Tarefa(
+                "Estudar Testes",
+                "Aprender JUnit e Mockito",
+                StatusTarefa.PENDENTE,
+                null
+        );
+
+        when(tarefaRepository.findById(1L)).thenReturn(Optional.of(tarefa));
+
+        tarefaService.deletarTarefa(1L);
+
+        verify(tarefaRepository).delete(tarefa);
+    }
+
+    @Test
+    void deveLancarExcecaoQuandoTarefaNaoExistirAoDeletar(){
+
+        when(tarefaRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThrows(EntityNotFoundException.class, () -> tarefaService.deletarTarefa(999L));
+        verify(tarefaRepository).findById(999L);
+        verify(tarefaRepository, never()).delete(any(Tarefa.class));
+    }
+
 }
