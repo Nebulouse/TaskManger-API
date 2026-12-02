@@ -16,6 +16,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.util.Collections;
@@ -190,4 +192,73 @@ public class TarefaServiceTest {
         verify(tarefaRepository, never()).delete(any(Tarefa.class));
     }
 
+    @Test
+    void deveAtualizarTarefaQuandoElaNaoEstiverConcluida(){
+
+        Tarefa tarefaOriginal = new Tarefa(
+                "Estudar Testes",
+                "Aprender JUnit e Mockito",
+                StatusTarefa.PENDENTE,
+                null
+        );
+
+        Tarefa tarefaUpdate = new Tarefa(
+                "Saber se eu quero estudar isso",
+                "Rapaz, tem dia que dá vontade nn de estudar",
+                StatusTarefa.PENDENTE,
+                null
+        );
+
+        when(tarefaRepository.findById(1L)).thenReturn(Optional.of(tarefaOriginal));
+        when(tarefaRepository.save(tarefaOriginal)).thenReturn(tarefaOriginal);
+
+        tarefaService.atualizarTarefa(tarefaUpdate, 1L);
+
+        assertEquals(tarefaUpdate.getTitulo(), tarefaOriginal.getTitulo());
+        assertEquals(tarefaUpdate.getDescricao(), tarefaOriginal.getDescricao());
+        assertEquals(tarefaUpdate.getStatus(), tarefaOriginal.getStatus());
+
+        verify(tarefaRepository).save(tarefaOriginal);
+    }
+
+    @Test
+    void deveLancarExcecaoQuandoTarefaNaoExistirAoAtualizar(){
+
+        Tarefa tarefa = new Tarefa(
+                "Saber se eu quero estudar isso",
+                "Rapaz, tem dia que dá vontade nn de estudar",
+                StatusTarefa.PENDENTE,
+                null
+        );
+
+        when(tarefaRepository.findById(999L)).thenReturn(Optional.empty());
+        assertThrows(EntityNotFoundException.class, () -> tarefaService.atualizarTarefa(tarefa, 999L));
+
+        verify(tarefaRepository, never()).save(any(Tarefa.class));
+    }
+
+    @Test
+    void deveLancarExcecaoQuandoTarefaEstiverConcluida(){
+
+        Tarefa tarefa = new Tarefa(
+                "Saber se eu quero estudar isso",
+                "Rapaz, tem dia que dá vontade nn de estudar",
+                StatusTarefa.CONCLUIDA,
+                null
+        );
+
+        when(tarefaRepository.findById(1L)).thenReturn(Optional.of(tarefa));
+
+        ResponseStatusException excecao = assertThrows(
+                ResponseStatusException.class,
+                () -> tarefaService.atualizarTarefa(tarefa, 1L)
+        );
+
+        assertEquals(HttpStatus.CONFLICT, excecao.getStatusCode());
+
+        verify(tarefaRepository).findById(1L);
+
+
+        verify(tarefaRepository, never()).save(any(Tarefa.class));
+    }
 }
